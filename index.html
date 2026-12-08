@@ -1,17 +1,517 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d12"><title>鼬窟 千夜のある一日</title>
-<style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d12;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-#canvas-viewport{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#canvas-surface{position:relative;width:100%;height:100%}
-#canvas-holder{position:absolute;inset:0 auto auto 0;width:100%;height:100%}
-#game-frame{position:relative;display:block;border:0;width:100%;height:100%;transform-origin:top left}
-#canvas-tools[hidden]{display:none!important}
-#canvas-tools{position:fixed;z-index:5;display:flex;gap:3px;align-items:center;padding:3px;background:#07121bd9;border-radius:6px;color:#edf1ee;box-sizing:border-box;font:12px/1.2 sans-serif}
-#canvas-tools button{box-sizing:border-box;min-width:30px;min-height:28px;border:1px solid #91a5ad88;border-radius:4px;background:#18303b;color:inherit;padding:3px 7px;font:12px/1.2 sans-serif;cursor:pointer}
-#canvas-tools button:focus-visible{outline:2px solid #f9dd9a;outline-offset:2px}
-#canvas-ratio{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
-</style></head><body>
-<main id="canvas-viewport" aria-label="鼬窟 千夜のある一日"><div id="canvas-surface"><div id="canvas-holder"><iframe id="game-frame" title="鼬窟 千夜のある一日" allow="autoplay; fullscreen" src="about:blank"></iframe></div></div></main>
-<nav id="canvas-tools" aria-label="画面全体の拡大縮小" hidden><button id="canvas-minus" aria-label="画面全体を縮小">−</button><button id="canvas-plus" aria-label="画面全体を拡大">＋</button><button id="canvas-reset">全体</button><span id="canvas-ratio" role="status" aria-live="polite"></span></nav>
-<script src="whole-canvas.js?v=1"></script></body></html>
+<html lang="ja" data-screen-mode="title" data-fullscreen="false">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060911">
+  <meta name="description" content="鼬窟を探索し、千夜の配達仕事を体験する短編アドベンチャー。">
+  <meta property="og:title" content="鼬窟 ― 千夜のある一日 ―">
+  <meta property="og:description" content="鼬窟を探索し、千夜の配達仕事を体験する短編アドベンチャー。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="鼬窟">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>鼬窟 ― 千夜のある一日 ―</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --shell-bg: #060911;
+      --shell-ink: #fff6e8;
+      --shell-muted: #c7c0b4;
+      --shell-brass: #e6be8a;
+      --shell-vermilion: #9f5242;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 45%, #111924 0%, #070c14 64%, #04070c 100%);
+      color: var(--shell-ink);
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      touch-action: manipulation;
+    }
+
+    #safe-area-probe {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      visibility: hidden;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    #canvas-viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #canvas-viewport[data-zoomed="true"] {
+      overflow: auto;
+    }
+
+    #canvas-surface {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #canvas-holder {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--shell-bg);
+      box-shadow: 0 0 64px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(214, 173, 122, 0.14);
+    }
+
+    #game-frame {
+      position: relative;
+      display: block;
+      border: 0;
+      width: 1920px;
+      height: 1080px;
+      transform-origin: top left;
+      background: var(--shell-bg);
+    }
+
+    /* Fullscreen toggle button: prominent, high-contrast, brass-and-lacquer styling */
+    #fullscreen-btn {
+      position: fixed;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 46px;
+      padding: 10px 18px;
+      border: 2px solid var(--shell-brass);
+      border-radius: 4px;
+      background: linear-gradient(145deg, rgba(114, 58, 46, 0.96) 0%, rgba(36, 24, 29, 0.96) 54%, rgba(16, 22, 31, 0.97) 100%);
+      color: var(--shell-ink);
+      font: 700 14px/1 "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+      box-shadow:
+        0 8px 26px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(6, 9, 17, 0.92),
+        inset 0 1px 0 rgba(255, 236, 206, 0.3);
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+
+    #fullscreen-btn:hover {
+      background: linear-gradient(145deg, rgba(145, 75, 58, 0.98) 0%, rgba(56, 36, 40, 0.97) 58%, rgba(22, 30, 42, 0.98) 100%);
+      border-color: #f9dfb4;
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.85),
+        0 0 18px rgba(230, 190, 138, 0.28),
+        inset 0 1px 0 rgba(255, 244, 224, 0.42);
+    }
+
+    #fullscreen-btn:active {
+      transform: scale(0.97);
+    }
+
+    #fullscreen-btn:focus-visible {
+      outline: 3px solid #f9dd9a;
+      outline-offset: 3px;
+    }
+
+    html[data-screen-mode="game"] #fullscreen-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      font-size: 12px;
+      letter-spacing: 0.09em;
+      border-width: 1.5px;
+      border-color: rgba(230, 190, 138, 0.85);
+      background: linear-gradient(145deg, rgba(44, 29, 34, 0.92) 0%, rgba(14, 20, 29, 0.94) 100%);
+      box-shadow:
+        0 6px 20px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(6, 9, 17, 0.85),
+        inset 0 1px 0 rgba(255, 236, 206, 0.18);
+    }
+
+    html[data-fullscreen="true"] #fullscreen-btn {
+      border-color: #c8e0dc;
+      background: linear-gradient(145deg, rgba(28, 49, 58, 0.95) 0%, rgba(12, 22, 30, 0.96) 100%);
+    }
+
+    html[data-fullscreen="true"] #fullscreen-btn:hover {
+      border-color: #eaf7f4;
+      background: linear-gradient(145deg, rgba(41, 70, 82, 0.98) 0%, rgba(18, 32, 43, 0.98) 100%);
+    }
+
+    #fullscreen-btn .fs-icon {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    html[data-screen-mode="game"] #fullscreen-btn .fs-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    #fullscreen-btn .fs-icon-exit {
+      display: none;
+    }
+
+    html[data-fullscreen="true"] #fullscreen-btn .fs-icon-enter {
+      display: none;
+    }
+
+    html[data-fullscreen="true"] #fullscreen-btn .fs-icon-exit {
+      display: block;
+    }
+
+    @media (pointer: coarse), (max-width: 720px) {
+      #fullscreen-btn {
+        min-height: 48px;
+        padding: 11px 16px;
+        font-size: 14px;
+      }
+
+      html[data-screen-mode="game"] #fullscreen-btn {
+        min-height: 42px;
+        padding: 9px 13px;
+        font-size: 12px;
+      }
+    }
+
+    /* Portrait-to-landscape orientation recommendation card */
+    #rotate-guide[hidden] {
+      display: none !important;
+    }
+
+    #rotate-guide {
+      position: fixed;
+      z-index: 25;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(360px, calc(100vw - 24px));
+      padding: 14px 16px;
+      border: 1px solid rgba(224, 180, 128, 0.65);
+      border-top: 2px solid #c9775e;
+      border-radius: 4px;
+      background: linear-gradient(145deg, rgba(27, 22, 28, 0.95), rgba(10, 15, 22, 0.96));
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+      color: var(--shell-ink);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    }
+
+    .rotate-guide-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rotate-guide-icon {
+      width: 38px;
+      height: 38px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(230, 190, 138, 0.45);
+      border-radius: 4px;
+      background: rgba(159, 82, 66, 0.24);
+      color: var(--shell-brass);
+    }
+
+    .rotate-guide-icon svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      animation: rotateHint 2.6s ease-in-out infinite;
+    }
+
+    @keyframes rotateHint {
+      0%, 20% { transform: rotate(0deg); }
+      45%, 70% { transform: rotate(-90deg); }
+      90%, 100% { transform: rotate(0deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rotate-guide-icon svg {
+        animation: none;
+      }
+    }
+
+    .rotate-guide-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rotate-guide-text strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.4;
+      letter-spacing: 0.05em;
+      color: #fff3de;
+    }
+
+    .rotate-guide-text p {
+      margin: 4px 0 0;
+      font-size: 11px;
+      line-height: 1.55;
+      color: var(--shell-muted);
+    }
+
+    .rotate-guide-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    #rotate-dismiss {
+      min-height: 34px;
+      padding: 6px 12px;
+      border: 1px solid rgba(215, 188, 152, 0.52);
+      border-radius: 3px;
+      background: rgba(24, 34, 44, 0.92);
+      color: var(--shell-ink);
+      font: 600 11px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    #rotate-dismiss:hover,
+    #rotate-dismiss:focus-visible {
+      border-color: var(--shell-brass);
+      background: rgba(94, 54, 46, 0.92);
+    }
+
+    /* Optional touch zoom tools (small touch devices during gameplay) */
+    #canvas-tools[hidden] {
+      display: none !important;
+    }
+
+    #canvas-tools {
+      position: fixed;
+      z-index: 24;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 4px;
+      background: rgba(7, 15, 23, 0.88);
+      border: 1px solid rgba(196, 168, 134, 0.4);
+      border-radius: 5px;
+      color: #edf1ee;
+      font: 600 12px/1.2 sans-serif;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    }
+
+    #canvas-tools button {
+      min-width: 34px;
+      min-height: 32px;
+      border: 1px solid rgba(169, 178, 180, 0.45);
+      border-radius: 3px;
+      background: #172733;
+      color: inherit;
+      padding: 4px 8px;
+      font: 600 12px/1.2 sans-serif;
+      cursor: pointer;
+    }
+
+    #canvas-tools button:focus-visible {
+      outline: 2px solid #f9dd9a;
+      outline-offset: 2px;
+    }
+
+    #canvas-ratio {
+      position: absolute;
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+
+    /* iOS / Home Screen Web App Guide Dialog */
+    #fs-guide-backdrop[hidden] {
+      display: none !important;
+    }
+
+    #fs-guide-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(4, 7, 12, 0.8);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    #fs-guide-dialog {
+      width: min(420px, 100%);
+      padding: 22px 22px 18px;
+      border: 1px solid var(--shell-brass);
+      border-top: 3px solid var(--shell-vermilion);
+      border-radius: 4px;
+      background: linear-gradient(145deg, #211a20 0%, #101620 60%, #090e16 100%);
+      box-shadow: 0 22px 64px rgba(0, 0, 0, 0.85);
+      color: var(--shell-ink);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    }
+
+    #fs-guide-dialog h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      color: #fff3de;
+    }
+
+    #fs-guide-dialog p {
+      margin: 0 0 10px;
+      font-size: 13px;
+      line-height: 1.75;
+      color: #d7d1c6;
+    }
+
+    #fs-guide-dialog ol {
+      margin: 0 0 16px;
+      padding-left: 20px;
+      font-size: 13px;
+      line-height: 1.8;
+      color: #f1e6d5;
+    }
+
+    .fs-guide-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    #fs-guide-close {
+      min-height: 42px;
+      padding: 9px 18px;
+      border: 1px solid var(--shell-brass);
+      border-radius: 3px;
+      background: linear-gradient(135deg, #7f4335, #4d2927);
+      color: #fff7eb;
+      font: 700 13px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    #fs-guide-close:focus-visible {
+      outline: 3px solid #f9dd9a;
+      outline-offset: 2px;
+    }
+
+    /* Non-blocking fallback notice toast */
+    #fs-toast[hidden] {
+      display: none !important;
+    }
+
+    #fs-toast {
+      position: fixed;
+      z-index: 35;
+      left: 50%;
+      bottom: max(16px, env(safe-area-inset-bottom, 0px) + 12px);
+      transform: translateX(-50%);
+      max-width: min(440px, calc(100vw - 24px));
+      padding: 10px 16px;
+      border: 1px solid rgba(230, 190, 138, 0.72);
+      border-radius: 4px;
+      background: rgba(12, 18, 26, 0.95);
+      color: var(--shell-ink);
+      font: 600 12px/1.55 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.78);
+    }
+  </style>
+</head>
+<body>
+  <div id="safe-area-probe" aria-hidden="true"></div>
+
+  <main id="canvas-viewport" aria-label="鼬窟 ― 千夜のある一日 ―">
+    <div id="canvas-surface">
+      <div id="canvas-holder">
+        <iframe id="game-frame" title="鼬窟 ― 千夜のある一日 ―" allow="autoplay; fullscreen" allowfullscreen src="about:blank"></iframe>
+      </div>
+    </div>
+  </main>
+
+  <button id="fullscreen-btn" type="button" aria-pressed="false" aria-label="全画面表示に切り替え">
+    <svg class="fs-icon fs-icon-enter" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/>
+    </svg>
+    <svg class="fs-icon fs-icon-exit" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5M3 3l6 6M21 3l-6 6M3 21l6-6M21 21l-6-6"/>
+    </svg>
+    <span id="fullscreen-label">FULLSCREEN</span>
+  </button>
+
+  <aside id="rotate-guide" role="status" aria-live="polite" hidden>
+    <div class="rotate-guide-row">
+      <div class="rotate-guide-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <rect x="6" y="3" width="12" height="18" rx="2"/>
+          <line x1="10" y1="18" x2="14" y2="18"/>
+        </svg>
+      </div>
+      <div class="rotate-guide-text">
+        <strong>横画面でのプレイをおすすめします</strong>
+        <p>端末を横向きにすると、画面いっぱいに見やすく快適にプレイできます。</p>
+      </div>
+    </div>
+    <div class="rotate-guide-actions">
+      <button id="rotate-dismiss" type="button">このまま続ける</button>
+    </div>
+  </aside>
+
+  <nav id="canvas-tools" aria-label="画面全体の拡大縮小" hidden>
+    <button id="canvas-minus" type="button" aria-label="画面全体を縮小">−</button>
+    <button id="canvas-plus" type="button" aria-label="画面全体を拡大">＋</button>
+    <button id="canvas-reset" type="button">全体</button>
+    <span id="canvas-ratio" role="status" aria-live="polite"></span>
+  </nav>
+
+  <div id="fs-guide-backdrop" hidden>
+    <section id="fs-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="fs-guide-title">
+      <h2 id="fs-guide-title">大画面（全画面）でプレイする方法</h2>
+      <p>iPhone / iPad のブラウザーではボタンからの全画面切替に対応していないため、ホーム画面に追加して起動するとアドレスバーなしの大画面でプレイできます。</p>
+      <ol>
+        <li>画面下の共有ボタン（□↑）をタップ</li>
+        <li>「ホーム画面に追加」を選択して追加</li>
+        <li>ホーム画面の「鼬窟」アイコンから起動</li>
+      </ol>
+      <p>このまま通常表示でプレイを続けることもできます。</p>
+      <div class="fs-guide-actions">
+        <button id="fs-guide-close" type="button">閉じてプレイを続ける</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="fs-toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="whole-canvas.js?v=3"></script>
+</body>
+</html>

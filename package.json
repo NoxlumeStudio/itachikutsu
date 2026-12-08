@@ -1,0 +1,14 @@
+{
+  "name": "itachikutsu-chiya-day",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -e \"console.log('Static game ready')\"",
+    "lint": "node --check server.js whole-canvas.js whole-canvas-touch.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

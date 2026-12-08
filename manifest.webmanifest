@@ -1,0 +1,19 @@
+{
+  "name": "鼬窟 ― 千夜のある一日 ―",
+  "short_name": "鼬窟",
+  "description": "鼬窟を探索し、千夜の配達仕事を体験する短編アドベンチャー。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#060911",
+  "theme_color": "#060911",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
