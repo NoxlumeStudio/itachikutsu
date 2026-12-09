@@ -776,6 +776,24 @@
   document.querySelector('.log').onclick=()=>{if(!$('nextWrap').classList.contains('hidden'))advance()};
   $('mapBtn').onclick=()=>{if(!modal)returnMap()};
   $('itemsBtn').onclick=()=>{if(!modal)itemsModal()};$('questBtn').onclick=()=>{if(!modal)questModal()};$('saveBtn').onclick=()=>{if(!modal)save()};
+  const brandLogo=document.querySelector('.topbar .brand');
+  if(brandLogo){
+    brandLogo.setAttribute('role','button');
+    brandLogo.setAttribute('tabindex','0');
+    brandLogo.setAttribute('aria-label','タイトル画面へ戻る');
+    brandLogo.setAttribute('title','タイトル画面へ戻る');
+    const confirmReturnToTitle=()=>{
+      if(modal)return;
+      closeReading();
+      if($('soundPanel'))$('soundPanel').hidden=true;
+      $('soundSettingsBtn')?.setAttribute('aria-expanded','false');
+      openPanel('<div class="journal-head"><span class="journal-emblem" aria-hidden="true">◆</span><div><p class="journal-kicker">TITLE SCREEN</p><h2>タイトルへ戻る</h2></div></div><p>現在の進行を保存して、タイトル画面へ戻りますか？</p><div class="panel-actions"><button class="actionbtn primary" id="returnTitleYes">タイトルへ戻る</button><button class="actionbtn" id="returnTitleNo">プレイを続ける</button></div>','title-confirm');
+      $('returnTitleYes').onclick=()=>{saveSilent();recollectionActive=false;title()};
+      $('returnTitleNo').onclick=closePanel;
+    };
+    brandLogo.addEventListener('click',confirmReturnToTitle);
+    brandLogo.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();confirmReturnToTitle()}});
+  }
   const effectLayer=document.createElement('div');effectLayer.id='effectLayer';document.querySelector('.stage').appendChild(effectLayer);
   const useMode=document.createElement('div');useMode.id='useMode';useMode.hidden=true;useMode.innerHTML='<span class="use-mode-name"></span><small class="use-mode-help"></small><button type="button" id="cancelUse">やめる ×</button>';document.querySelector('.stage').appendChild(useMode);
   const discovery=document.createElement('div');discovery.id='discoveryNote';discovery.hidden=true;discovery.setAttribute('aria-live','polite');document.querySelector('.stage').appendChild(discovery);

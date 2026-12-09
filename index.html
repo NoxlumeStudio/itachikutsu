@@ -83,16 +83,30 @@
       position: relative;
       display: block;
       border: 0;
-      width: 1920px;
-      height: 1080px;
+      width: 1280px;
+      height: 720px;
       transform-origin: top left;
       background: var(--shell-bg);
     }
 
-    /* Fullscreen toggle button: prominent, high-contrast, brass-and-lacquer styling */
-    #fullscreen-btn {
+    #fullscreen-dock[hidden] {
+      display: none !important;
+    }
+
+    #fullscreen-dock {
       position: fixed;
       z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    /* Fullscreen toggle button: prominent, high-contrast, brass-and-lacquer styling */
+    #fullscreen-btn {
+      pointer-events: auto;
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -115,6 +129,53 @@
       user-select: none;
       -webkit-tap-highlight-color: transparent;
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+
+    html[data-screen-mode="title"][data-fullscreen="false"] #fullscreen-btn {
+      animation: fsTitlePulse 2.8s ease-in-out infinite;
+    }
+
+    @keyframes fsTitlePulse {
+      0%, 100% {
+        box-shadow:
+          0 8px 26px rgba(0, 0, 0, 0.78),
+          0 0 0 1px rgba(6, 9, 17, 0.92),
+          0 0 14px rgba(230, 190, 138, 0.24),
+          inset 0 1px 0 rgba(255, 236, 206, 0.32);
+      }
+      50% {
+        box-shadow:
+          0 8px 28px rgba(0, 0, 0, 0.82),
+          0 0 0 1px rgba(6, 9, 17, 0.92),
+          0 0 24px rgba(246, 207, 149, 0.56),
+          inset 0 1px 0 rgba(255, 244, 224, 0.45);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html[data-screen-mode="title"][data-fullscreen="false"] #fullscreen-btn {
+        animation: none;
+      }
+    }
+
+    #fullscreen-rec {
+      display: none;
+      pointer-events: none;
+      padding: 5px 10px;
+      border: 1px solid rgba(230, 190, 138, 0.55);
+      border-right: 3px solid var(--shell-brass);
+      border-radius: 3px;
+      background: rgba(8, 12, 19, 0.88);
+      color: #f7dfb9;
+      font: 700 12px/1.35 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+    }
+
+    html[data-screen-mode="title"][data-fullscreen="false"] #fullscreen-rec {
+      display: inline-block;
     }
 
     #fullscreen-btn:hover {
@@ -459,15 +520,18 @@
     </div>
   </main>
 
-  <button id="fullscreen-btn" type="button" aria-pressed="false" aria-label="全画面表示に切り替え">
-    <svg class="fs-icon fs-icon-enter" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/>
-    </svg>
-    <svg class="fs-icon fs-icon-exit" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5M3 3l6 6M21 3l-6 6M3 21l6-6M21 21l-6-6"/>
-    </svg>
-    <span id="fullscreen-label">FULLSCREEN</span>
-  </button>
+  <div id="fullscreen-dock">
+    <button id="fullscreen-btn" type="button" aria-pressed="false" aria-label="全画面表示に切り替え（全画面でのプレイ推奨）">
+      <svg class="fs-icon fs-icon-enter" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/>
+      </svg>
+      <svg class="fs-icon fs-icon-exit" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5M3 3l6 6M21 3l-6 6M3 21l6-6M21 21l-6-6"/>
+      </svg>
+      <span id="fullscreen-label">FULLSCREEN</span>
+    </button>
+    <span id="fullscreen-rec">◆ 全画面でのプレイ推奨</span>
+  </div>
 
   <aside id="rotate-guide" role="status" aria-live="polite" hidden>
     <div class="rotate-guide-row">
@@ -512,6 +576,6 @@
 
   <div id="fs-toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="whole-canvas.js?v=3"></script>
+  <script src="whole-canvas.js?v=5"></script>
 </body>
 </html>

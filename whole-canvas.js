@@ -7,7 +7,9 @@
 })(typeof window !== 'undefined' ? window : this, () => {
   'use strict';
 
-  const design = { width: 1920, height: 1080 };
+  // 1280x720 (16:9) baseline preserves the full desktop layout while keeping
+  // all dialogue, labels, and button text comfortably legible on every screen.
+  const design = { width: 1280, height: 720 };
 
   const eligible = (v) =>
     Boolean(
@@ -103,6 +105,7 @@
     const tools = doc.getElementById('canvas-tools');
     const ratioEl = doc.getElementById('canvas-ratio');
     const probe = doc.getElementById('safe-area-probe');
+    const fsDock = doc.getElementById('fullscreen-dock');
     const fsBtn = doc.getElementById('fullscreen-btn');
     const fsLabel = doc.getElementById('fullscreen-label');
     const rotateGuide = doc.getElementById('rotate-guide');
@@ -129,12 +132,16 @@
     query.delete('canvas-preview');
     frame.src = 'desktop-game.html' + (query.size ? '?' + query.toString() : '') + win.location.hash;
 
-    const notifyPinch = () => {
+    const postToFrame = (payload) => {
       try {
-        frame.contentWindow?.postMessage({ type: 'whole-canvas-mode', active: pinchActive }, win.location.origin);
+        frame.contentWindow?.postMessage(payload, win.location.origin);
       } catch {
         // Ignore cross-origin or unloaded frame errors.
       }
+    };
+
+    const notifyPinch = () => {
+      postToFrame({ type: 'whole-canvas-mode', active: pinchActive });
     };
 
     function showToast(message) {
@@ -157,7 +164,7 @@
     function closeGuide() {
       if (!guideBackdrop) return;
       guideBackdrop.hidden = true;
-      fsBtn?.focus();
+      if (fsBtn && !fsBtn.hidden) fsBtn.focus();
     }
 
     function syncFullscreenUI() {
@@ -168,6 +175,7 @@
         fsBtn.setAttribute('aria-label', isFs ? '全画面表示を解除' : '全画面表示に切り替え');
         fsLabel.textContent = isFs ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
       }
+      postToFrame({ type: 'itachikutsu-fullscreen-state', fullscreen: isFs });
     }
 
     async function toggleFullscreen() {
@@ -227,6 +235,10 @@
       scheduleMultiplePaints();
     }
 
+    // Synchronous hook for the same-origin in-game navigation rail button
+    // so Fullscreen API receives a valid user activation gesture.
+    win.__itachikutsuToggleFullscreen = toggleFullscreen;
+
     function positionControls(metrics) {
       const { vLeft, vTop, vw, vh, safe, vpLeft, vpTop, stageLeft, stageTop, scaledW, scaledH } = metrics;
       const stageScreenLeft = vpLeft + stageLeft;
@@ -237,21 +249,30 @@
       const topGap = stageScreenTop - (vTop + safe.top);
       const bottomGap = vTop + vh - safe.bottom - stageScreenBottom;
 
-      if (fsBtn) {
-        const btnRect = fsBtn.getBoundingClientRect();
-        const btnW = btnRect.width || 160;
-        const btnH = btnRect.height || 46;
+      const fsTarget = fsDock || fsBtn;
+      if (fsTarget) {
+        const wasHidden = fsTarget.hidden;
+        if (wasHidden) {
+          fsTarget.style.visibility = 'hidden';
+          fsTarget.hidden = false;
+        }
+        const dockRect = fsTarget.getBoundingClientRect();
+        const dockW = dockRect.width || 180;
+        const dockH = dockRect.height || 46;
+        if (wasHidden) {
+          fsTarget.hidden = true;
+          fsTarget.style.visibility = '';
+        }
+
         const pad = 12;
 
-        // Reset positioning properties before placing
-        fsBtn.style.left = 'auto';
-        fsBtn.style.right = 'auto';
-        fsBtn.style.top = 'auto';
-        fsBtn.style.bottom = 'auto';
+        fsTarget.style.left = 'auto';
+        fsTarget.style.right = 'auto';
+        fsTarget.style.top = 'auto';
+        fsTarget.style.bottom = 'auto';
 
-        if (screenMode === 'title') {
-          // Title screen: top-right with comfortable breathing room from the right edge,
-          // never overlapping the title logo or main menu.
+        if (screenMode === 'title' || screenMode === 'prologue') {
+          fsTarget.hidden = false;
           const titleRightInset = scaledW >= 420
             ? Math.round(Math.min(72, Math.max(36, scaledW * 0.045)))
             : 28;
@@ -261,37 +282,31 @@
           );
           const clampedRight = Math.min(
             Math.max(safe.right + 12, rightEdge),
-            Math.max(safe.right + 12, vw - safe.left - btnW - 12)
+            Math.max(safe.right + 12, vw - safe.left - dockW - 12)
           );
           let topPos;
-          if (topGap >= btnH + 14) {
-            // Place cleanly just above the top-right corner of the 16:9 stage in portrait letterbox
-            topPos = Math.max(vTop + safe.top + pad, stageScreenTop - btnH - 10);
+          if (topGap >= dockH + 14) {
+            topPos = Math.max(vTop + safe.top + pad, stageScreenTop - dockH - 10);
           } else {
-            // Place inside the open top-right corner of the title screen
             topPos = Math.max(vTop + safe.top + pad, stageScreenTop + 14);
           }
-          fsBtn.style.top = Math.round(topPos) + 'px';
-          fsBtn.style.right = Math.round(clampedRight) + 'px';
+          fsTarget.style.top = Math.round(topPos) + 'px';
+          fsTarget.style.right = Math.round(clampedRight) + 'px';
         } else {
-          // Gameplay: accessible at all times with zero overlap on top-right hotspots & navigation rail.
-          if (topGap >= btnH + 10) {
-            // Plenty of letterbox space above the 16:9 stage (e.g. portrait phone/tablet)
+          if (topGap >= dockH + 14) {
+            fsTarget.hidden = false;
             const rightEdge = Math.min(
-              Math.max(safe.right + 24, vw - stageScreenRight + 20),
-              Math.max(safe.right + 12, vw - safe.left - btnW - 12)
+              Math.max(safe.right + 20, vw - stageScreenRight + 16),
+              Math.max(safe.right + 12, vw - safe.left - dockW - 12)
             );
-            fsBtn.style.top = Math.round(Math.max(vTop + safe.top + 8, stageScreenTop - btnH - 8)) + 'px';
-            fsBtn.style.right = Math.round(rightEdge) + 'px';
-          } else if (rightGap >= btnW + 28) {
-            // Plenty of pillarbox space on the right (e.g. ultrawide desktop/landscape phone)
-            fsBtn.style.top = Math.round(Math.max(vTop + safe.top + 10, stageScreenTop + 10)) + 'px';
-            fsBtn.style.right = Math.round(safe.right + 24) + 'px';
+            fsTarget.style.top = Math.round(Math.max(vTop + safe.top + 8, stageScreenTop - dockH - 8)) + 'px';
+            fsTarget.style.right = Math.round(rightEdge) + 'px';
+          } else if (rightGap >= dockW + 24) {
+            fsTarget.hidden = false;
+            fsTarget.style.top = Math.round(Math.max(vTop + safe.top + 10, stageScreenTop + 10)) + 'px';
+            fsTarget.style.right = Math.round(safe.right + 16) + 'px';
           } else {
-            // Edge-to-edge 16:9 fit: anchor cleanly near the safe bottom-right corner
-            // with extra left offset away from the far edge.
-            fsBtn.style.bottom = Math.round(safe.bottom + 8) + 'px';
-            fsBtn.style.right = Math.round(safe.right + 28) + 'px';
+            fsTarget.hidden = true;
           }
         }
       }
@@ -311,7 +326,6 @@
         if (shouldShowRotate) {
           const guideHeight = rotateGuide.getBoundingClientRect().height || 108;
           if (bottomGap >= guideHeight + 20) {
-            // Center comfortably in the bottom letterbox region below the 16:9 canvas
             const idealTop = stageScreenBottom + Math.min(24, (bottomGap - guideHeight) / 2);
             rotateGuide.style.top = Math.round(idealTop) + 'px';
             rotateGuide.style.bottom = 'auto';
@@ -497,6 +511,7 @@
 
     frame.addEventListener('load', () => {
       notifyPinch();
+      syncFullscreenUI();
       schedule();
     });
 
@@ -505,7 +520,15 @@
       const d = e.data;
       if (!d || typeof d !== 'object') return;
 
-      if (d.type === 'itachikutsu-screen-state' && (d.mode === 'title' || d.mode === 'game')) {
+      if (d.type === 'itachikutsu-toggle-fullscreen') {
+        toggleFullscreen();
+        return;
+      }
+
+      if (
+        d.type === 'itachikutsu-screen-state' &&
+        (d.mode === 'title' || d.mode === 'prologue' || d.mode === 'game')
+      ) {
         if (screenMode !== d.mode) {
           screenMode = d.mode;
           if (screenMode === 'title' && zoom !== 1) zoom = 1;
