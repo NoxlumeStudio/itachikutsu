@@ -46,8 +46,32 @@
   const lastSound = {};
   let lastHoverTarget = null;
 
+  let bgPausedTrack = null;
+
+  function resumeAudioContext(){
+    if(audioContext && (audioContext.state === 'suspended' || audioContext.state === 'interrupted')){
+      audioContext.resume().catch(() => {});
+    }
+  }
+
   function unlockMusic(){
-    if(!settings.masterEnabled || songActive || karaokeActive || !bgm.paused || settings.bgmVolume === 0) return;
+    resumeAudioContext();
+    if(!settings.masterEnabled) return;
+    if(songActive){
+      if(song.paused){
+        const attempt = song.play();
+        if(attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+      }
+      return;
+    }
+    if(karaokeActive){
+      if(karaoke.paused){
+        const attempt = karaoke.play();
+        if(attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+      }
+      return;
+    }
+    if(!bgm.paused || settings.bgmVolume === 0) return;
     const attempt = bgm.play();
     if(attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
   }
@@ -103,7 +127,9 @@
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if(!AudioContextClass) return null;
     if(!audioContext) audioContext = new AudioContextClass();
-    if(audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    if(audioContext.state === 'suspended' || audioContext.state === 'interrupted') {
+      audioContext.resume().catch(() => {});
+    }
     return audioContext;
   }
   const tones = {
@@ -263,4 +289,41 @@
     if(target.closest?.('#closeModal,#resetNo,#mapBtn')) return sound('cancel');
     if(target.closest?.('button,.hotspot')) sound('confirm');
   }, {capture:true});
+  function handleBackgroundPause(){
+    if(songActive && !song.paused) bgPausedTrack = 'song';
+    else if(karaokeActive && !karaoke.paused) bgPausedTrack = 'karaoke';
+    else if(!bgm.paused) bgPausedTrack = 'bgm';
+    if(!bgm.paused) bgm.pause();
+    if(!song.paused) song.pause();
+    if(!karaoke.paused) karaoke.pause();
+    if(audioContext && audioContext.state === 'running'){
+      audioContext.suspend().catch(() => {});
+    }
+  }
+
+  function handleForegroundResume(){
+    resumeAudioContext();
+    const track = bgPausedTrack;
+    bgPausedTrack = null;
+    if(!settings.masterEnabled || !track) return;
+    if(track === 'song' && songActive){
+      const attempt = song.play();
+      if(attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+    } else if(track === 'karaoke' && karaokeActive){
+      const attempt = karaoke.play();
+      if(attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+    } else if(track === 'bgm' && !songActive && !karaokeActive && settings.bgmVolume > 0){
+      const attempt = bgm.play();
+      if(attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden) handleBackgroundPause();
+    else handleForegroundResume();
+  });
+  window.addEventListener('pagehide', handleBackgroundPause);
+  window.addEventListener('pageshow', () => {
+    if(!document.hidden) handleForegroundResume();
+  });
 })();

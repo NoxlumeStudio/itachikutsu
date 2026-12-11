@@ -1,4 +1,5 @@
 /* Unified 16:9 viewport scaling & Fullscreen controller.
+   Supports PC, tablet, smartphone browser, and smartphone PWA display modes.
    No game logic, balance, or save state is accessed or modified. */
 (function (root, factory) {
   const api = factory();
@@ -77,8 +78,34 @@
   }
 
   function isStandaloneApp(win) {
-    const mql = win.matchMedia ? win.matchMedia('(display-mode: standalone)') : null;
-    return Boolean((mql && mql.matches) || (win.navigator && win.navigator.standalone === true));
+    const standaloneMql = win.matchMedia ? win.matchMedia('(display-mode: standalone)') : null;
+    const fullscreenMql = win.matchMedia ? win.matchMedia('(display-mode: fullscreen)') : null;
+    return Boolean(
+      (standaloneMql && standaloneMql.matches) ||
+      (fullscreenMql && fullscreenMql.matches) ||
+      (win.navigator && win.navigator.standalone === true)
+    );
+  }
+
+  function detectSmartphone(win, vw, vh) {
+    const isCoarse = win.matchMedia ? win.matchMedia('(pointer: coarse)').matches : false;
+    const isTouch = isCoarse || (win.navigator && (win.navigator.maxTouchPoints || 0) > 0);
+    const sw = win.screen ? win.screen.width : vw;
+    const sh = win.screen ? win.screen.height : vh;
+    const minDim = Math.min(sw || vw, sh || vh);
+    return Boolean(isTouch && minDim <= 600);
+  }
+
+  function tryLockLandscape(win) {
+    try {
+      const orientation = win.screen && win.screen.orientation;
+      if (orientation && typeof orientation.lock === 'function') {
+        const p = orientation.lock('landscape');
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      // Orientation lock is unsupported on iOS and some desktop browsers; ignore safely.
+    }
   }
 
   function readSafeInsets(win, probe) {
@@ -109,6 +136,8 @@
     const fsBtn = doc.getElementById('fullscreen-btn');
     const fsLabel = doc.getElementById('fullscreen-label');
     const rotateGuide = doc.getElementById('rotate-guide');
+    const rotateTitle = doc.getElementById('rotate-title');
+    const rotateDesc = doc.getElementById('rotate-desc');
     const rotateDismiss = doc.getElementById('rotate-dismiss');
     const guideBackdrop = doc.getElementById('fs-guide-backdrop');
     const guideClose = doc.getElementById('fs-guide-close');
@@ -117,6 +146,7 @@
     let zoom = 1;
     let g = null;
     let pinchActive = false;
+    let smartphonePWA = false;
     let gesture = null;
     let raf = 0;
     let screenMode = 'title';
@@ -130,7 +160,8 @@
       ? preview.split('x').map(Number)
       : null;
     query.delete('canvas-preview');
-    frame.src = 'desktop-game.html' + (query.size ? '?' + query.toString() : '') + win.location.hash;
+    query.delete('source');
+    frame.src = './desktop-game.html' + (query.size ? '?' + query.toString() : '') + win.location.hash;
 
     const postToFrame = (payload) => {
       try {
@@ -144,6 +175,10 @@
       postToFrame({ type: 'whole-canvas-mode', active: pinchActive });
     };
 
+    const notifySmartphonePWA = () => {
+      postToFrame({ type: 'itachikutsu-smartphone-pwa', active: smartphonePWA });
+    };
+
     function showToast(message) {
       if (!toastEl) return;
       toastEl.textContent = message;
@@ -154,6 +189,8 @@
         toastTimer = 0;
       }, 4200);
     }
+
+    win.__itachikutsuShowToast = showToast;
 
     function openGuide() {
       if (!guideBackdrop) return;
@@ -172,7 +209,7 @@
       doc.documentElement.setAttribute('data-fullscreen', isFs ? 'true' : 'false');
       if (fsBtn && fsLabel) {
         fsBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
-        fsBtn.setAttribute('aria-label', isFs ? '全画面表示を解除' : '全画面表示に切り替え');
+        fsBtn.setAttribute('aria-label', isFs ? '全画面表示を解除' : '全画面表示に切り替え（全画面でのプレイ推奨）');
         fsLabel.textContent = isFs ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
       }
       postToFrame({ type: 'itachikutsu-fullscreen-state', fullscreen: isFs });
@@ -224,6 +261,9 @@
         } else if (el.msRequestFullscreen) {
           el.msRequestFullscreen();
         }
+        if (detectSmartphone(win, win.innerWidth, win.innerHeight)) {
+          tryLockLandscape(win);
+        }
       } catch {
         if (detectIOS(win) && !isStandaloneApp(win)) {
           openGuide();
@@ -251,62 +291,67 @@
 
       const fsTarget = fsDock || fsBtn;
       if (fsTarget) {
-        const wasHidden = fsTarget.hidden;
-        if (wasHidden) {
-          fsTarget.style.visibility = 'hidden';
-          fsTarget.hidden = false;
-        }
-        const dockRect = fsTarget.getBoundingClientRect();
-        const dockW = dockRect.width || 180;
-        const dockH = dockRect.height || 46;
-        if (wasHidden) {
+        // Smartphone PWA hides the fullscreen button everywhere; on title screen only backup remains.
+        if (smartphonePWA && screenMode !== 'title') {
           fsTarget.hidden = true;
-          fsTarget.style.visibility = '';
-        }
-
-        const pad = 12;
-
-        fsTarget.style.left = 'auto';
-        fsTarget.style.right = 'auto';
-        fsTarget.style.top = 'auto';
-        fsTarget.style.bottom = 'auto';
-
-        if (screenMode === 'title' || screenMode === 'prologue') {
-          fsTarget.hidden = false;
-          const titleRightInset = scaledW >= 420
-            ? Math.round(Math.min(72, Math.max(36, scaledW * 0.045)))
-            : 28;
-          const rightEdge = Math.max(
-            safe.right + titleRightInset,
-            vw - stageScreenRight + titleRightInset
-          );
-          const clampedRight = Math.min(
-            Math.max(safe.right + 12, rightEdge),
-            Math.max(safe.right + 12, vw - safe.left - dockW - 12)
-          );
-          let topPos;
-          if (topGap >= dockH + 14) {
-            topPos = Math.max(vTop + safe.top + pad, stageScreenTop - dockH - 10);
-          } else {
-            topPos = Math.max(vTop + safe.top + pad, stageScreenTop + 14);
-          }
-          fsTarget.style.top = Math.round(topPos) + 'px';
-          fsTarget.style.right = Math.round(clampedRight) + 'px';
         } else {
-          if (topGap >= dockH + 14) {
+          const wasHidden = fsTarget.hidden;
+          if (wasHidden) {
+            fsTarget.style.visibility = 'hidden';
             fsTarget.hidden = false;
-            const rightEdge = Math.min(
-              Math.max(safe.right + 20, vw - stageScreenRight + 16),
+          }
+          const dockRect = fsTarget.getBoundingClientRect();
+          const dockW = dockRect.width || 180;
+          const dockH = dockRect.height || 46;
+          if (wasHidden) {
+            fsTarget.hidden = true;
+            fsTarget.style.visibility = '';
+          }
+
+          const pad = 12;
+
+          fsTarget.style.left = 'auto';
+          fsTarget.style.right = 'auto';
+          fsTarget.style.top = 'auto';
+          fsTarget.style.bottom = 'auto';
+
+          if (screenMode === 'title' || screenMode === 'prologue') {
+            fsTarget.hidden = false;
+            const titleRightInset = scaledW >= 420
+              ? Math.round(Math.min(72, Math.max(36, scaledW * 0.045)))
+              : 20;
+            const rightEdge = Math.max(
+              safe.right + titleRightInset,
+              vw - stageScreenRight + titleRightInset
+            );
+            const clampedRight = Math.min(
+              Math.max(safe.right + 12, rightEdge),
               Math.max(safe.right + 12, vw - safe.left - dockW - 12)
             );
-            fsTarget.style.top = Math.round(Math.max(vTop + safe.top + 8, stageScreenTop - dockH - 8)) + 'px';
-            fsTarget.style.right = Math.round(rightEdge) + 'px';
-          } else if (rightGap >= dockW + 24) {
-            fsTarget.hidden = false;
-            fsTarget.style.top = Math.round(Math.max(vTop + safe.top + 10, stageScreenTop + 10)) + 'px';
-            fsTarget.style.right = Math.round(safe.right + 16) + 'px';
+            let topPos;
+            if (topGap >= dockH + 14) {
+              topPos = Math.max(vTop + safe.top + pad, stageScreenTop - dockH - 10);
+            } else {
+              topPos = Math.max(vTop + safe.top + pad, stageScreenTop + 14);
+            }
+            fsTarget.style.top = Math.round(topPos) + 'px';
+            fsTarget.style.right = Math.round(clampedRight) + 'px';
           } else {
-            fsTarget.hidden = true;
+            if (topGap >= dockH + 14) {
+              fsTarget.hidden = false;
+              const rightEdge = Math.min(
+                Math.max(safe.right + 20, vw - stageScreenRight + 16),
+                Math.max(safe.right + 12, vw - safe.left - dockW - 12)
+              );
+              fsTarget.style.top = Math.round(Math.max(vTop + safe.top + 8, stageScreenTop - dockH - 8)) + 'px';
+              fsTarget.style.right = Math.round(rightEdge) + 'px';
+            } else if (rightGap >= dockW + 24) {
+              fsTarget.hidden = false;
+              fsTarget.style.top = Math.round(Math.max(vTop + safe.top + 10, stageScreenTop + 10)) + 'px';
+              fsTarget.style.right = Math.round(safe.right + 16) + 'px';
+            } else {
+              fsTarget.hidden = true;
+            }
           }
         }
       }
@@ -320,6 +365,16 @@
           portraitDismissed = false;
         }
         lastPortrait = isPortrait;
+
+        if (rotateTitle && rotateDesc) {
+          if (smartphonePWA) {
+            rotateTitle.textContent = '端末を横向きにしてください';
+            rotateDesc.textContent = '横画面・全画面で快適にプレイできます。';
+          } else {
+            rotateTitle.textContent = '横画面でのプレイをおすすめします';
+            rotateDesc.textContent = '端末を横向きにすると、画面いっぱいに見やすく快適にプレイできます。';
+          }
+        }
 
         const shouldShowRotate = isPortrait && !portraitDismissed;
         rotateGuide.hidden = !shouldShowRotate;
@@ -360,6 +415,17 @@
       const availH = previewSize ? previewSize[1] : Math.max(1, vh - safe.top - safe.bottom);
       const vpLeft = previewSize ? Math.max(0, Math.floor((vw - availW) / 2)) : vLeft + safe.left;
       const vpTop = previewSize ? Math.max(0, Math.floor((vh - availH) / 2)) : vTop + safe.top;
+
+      const isPWA = isStandaloneApp(win);
+      const isPhone = detectSmartphone(win, vw, vh);
+      const nextSmartphonePWA = Boolean(isPWA && isPhone);
+      if (nextSmartphonePWA !== smartphonePWA) {
+        smartphonePWA = nextSmartphonePWA;
+        notifySmartphonePWA();
+      }
+
+      doc.documentElement.setAttribute('data-display-mode', isPWA ? 'pwa' : 'browser');
+      doc.documentElement.setAttribute('data-smartphone-pwa', smartphonePWA ? 'true' : 'false');
 
       const isCoarse = win.matchMedia ? win.matchMedia('(pointer: coarse)').matches : false;
       const nextPinch = Boolean(
@@ -509,8 +575,15 @@
     doc.addEventListener('fullscreenerror', onFullscreenError);
     doc.addEventListener('webkitfullscreenerror', onFullscreenError);
 
+    // Attempt landscape lock gently when running as a smartphone PWA
+    if (isStandaloneApp(win) && detectSmartphone(win, win.innerWidth, win.innerHeight)) {
+      tryLockLandscape(win);
+      doc.addEventListener('pointerdown', () => tryLockLandscape(win), { once: true, passive: true });
+    }
+
     frame.addEventListener('load', () => {
       notifyPinch();
+      notifySmartphonePWA();
       syncFullscreenUI();
       schedule();
     });
@@ -566,14 +639,18 @@
     win.addEventListener('resize', schedule, { passive: true });
     win.addEventListener('orientationchange', () => {
       zoom = 1;
+      if (smartphonePWA) tryLockLandscape(win);
       scheduleMultiplePaints();
     }, { passive: true });
     win.visualViewport?.addEventListener('resize', schedule, { passive: true });
     win.visualViewport?.addEventListener('scroll', schedule, { passive: true });
+    doc.addEventListener('visibilitychange', () => {
+      if (!doc.hidden) scheduleMultiplePaints();
+    });
 
     syncFullscreenUI();
     paint();
   }
 
-  return { design, eligible, geometry, mount };
+  return { design, eligible, geometry, isStandaloneApp, detectSmartphone, mount };
 });

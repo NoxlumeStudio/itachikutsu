@@ -44,7 +44,9 @@
       'body .app .topbar .actions .rail-fs-btn .rail-fs-exit{display:none}',
       'body .app .topbar .actions .rail-fs-btn[aria-pressed="true"] .rail-fs-enter{display:none}',
       'body .app .topbar .actions .rail-fs-btn[aria-pressed="true"] .rail-fs-exit{display:block}',
-      'body .app .topbar .actions .rail-fs-btn .rail-fs-label{font:700 10px/1.15 "Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;letter-spacing:.05em;text-shadow:0 1px 2px #000}'
+      'body .app .topbar .actions .rail-fs-btn .rail-fs-label{font:700 10px/1.15 "Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;letter-spacing:.05em;text-shadow:0 1px 2px #000}',
+      '/* Smartphone PWA hides the fullscreen toggle and collapses its rail slot cleanly. */',
+      'html[data-smartphone-pwa="true"] body .app .topbar .actions .rail-fs-btn{display:none!important}'
     ].join('');
     (document.head || document.documentElement).appendChild(style);
   }
@@ -141,6 +143,10 @@
     if (d.type === 'itachikutsu-fullscreen-state') {
       isFullscreen = d.fullscreen === true;
       syncRailButton();
+      return;
+    }
+    if (d.type === 'itachikutsu-smartphone-pwa') {
+      document.documentElement.setAttribute('data-smartphone-pwa', d.active === true ? 'true' : 'false');
       return;
     }
     if (d.type !== 'whole-canvas-mode') return;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-screen-mode="title" data-fullscreen="false">
+<html lang="ja" data-screen-mode="title" data-fullscreen="false" data-display-mode="browser" data-smartphone-pwa="false" data-pwa-installed="false" data-online="true">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -11,9 +11,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="鼬窟">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <title>鼬窟 ― 千夜のある一日 ―</title>
   <style>
     :root {
@@ -35,6 +37,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
       background: radial-gradient(ellipse at 50% 45%, #111924 0%, #070c14 64%, #04070c 100%);
       color: var(--shell-ink);
       -webkit-text-size-adjust: 100%;
@@ -89,7 +92,10 @@
       background: var(--shell-bg);
     }
 
-    #fullscreen-dock[hidden] {
+    #fullscreen-dock[hidden],
+    #fullscreen-btn[hidden],
+    #pwa-install-btn[hidden],
+    #save-backup-btn[hidden] {
       display: none !important;
     }
 
@@ -131,7 +137,7 @@
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease, opacity 0.18s ease;
     }
 
-    html[data-screen-mode="title"][data-fullscreen="false"] #fullscreen-btn {
+    html[data-screen-mode="title"][data-fullscreen="false"][data-smartphone-pwa="false"] #fullscreen-btn {
       animation: fsTitlePulse 2.8s ease-in-out infinite;
     }
 
@@ -153,7 +159,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      html[data-screen-mode="title"][data-fullscreen="false"] #fullscreen-btn {
+      html[data-screen-mode="title"][data-fullscreen="false"][data-smartphone-pwa="false"] #fullscreen-btn {
         animation: none;
       }
     }
@@ -174,8 +180,14 @@
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
     }
 
-    html[data-screen-mode="title"][data-fullscreen="false"] #fullscreen-rec {
+    html[data-screen-mode="title"][data-fullscreen="false"][data-smartphone-pwa="false"] #fullscreen-rec {
       display: inline-block;
+    }
+
+    /* Smartphone PWA hides the fullscreen toggle and collapses its space cleanly */
+    html[data-smartphone-pwa="true"] #fullscreen-btn,
+    html[data-smartphone-pwa="true"] #fullscreen-rec {
+      display: none !important;
     }
 
     #fullscreen-btn:hover {
@@ -191,7 +203,9 @@
       transform: scale(0.97);
     }
 
-    #fullscreen-btn:focus-visible {
+    #fullscreen-btn:focus-visible,
+    #pwa-install-btn:focus-visible,
+    #save-backup-btn:focus-visible {
       outline: 3px solid #f9dd9a;
       outline-offset: 3px;
     }
@@ -248,6 +262,77 @@
       display: block;
     }
 
+    /* PWA Install & Save Transfer controls (Title Screen top-right dock) */
+    #pwa-install-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid rgba(214, 180, 134, 0.72);
+      border-radius: 4px;
+      background: linear-gradient(145deg, rgba(28, 36, 46, 0.94), rgba(11, 17, 25, 0.96));
+      color: #f4eadb;
+      font: 700 12px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 240, 214, 0.14);
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    #pwa-install-btn:hover {
+      background: linear-gradient(145deg, rgba(72, 46, 42, 0.96), rgba(20, 26, 37, 0.96));
+      border-color: #f4d29e;
+      color: #fff;
+    }
+
+    #pwa-install-btn:active {
+      transform: scale(0.97);
+    }
+
+    #pwa-install-btn svg {
+      width: 15px;
+      height: 15px;
+      flex: none;
+      stroke: var(--shell-brass);
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #save-backup-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 32px;
+      padding: 5px 11px;
+      border: 1px solid rgba(176, 162, 142, 0.45);
+      border-radius: 3px;
+      background: rgba(10, 15, 22, 0.82);
+      color: #d7cfc2;
+      font: 600 11px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    #save-backup-btn:hover {
+      background: rgba(34, 42, 52, 0.92);
+      border-color: var(--shell-brass);
+      color: #fff6e8;
+    }
+
     @media (pointer: coarse), (max-width: 720px) {
       #fullscreen-btn {
         min-height: 48px;
@@ -260,6 +345,112 @@
         padding: 9px 13px;
         font-size: 12px;
       }
+
+      #pwa-install-btn {
+        min-height: 42px;
+        padding: 9px 14px;
+        font-size: 12px;
+      }
+
+      #save-backup-btn {
+        min-height: 36px;
+        padding: 6px 12px;
+      }
+    }
+
+    /* Auto-update notification banner (Title Screen only, non-interrupting) */
+    #pwa-update-banner[hidden] {
+      display: none !important;
+    }
+
+    #pwa-update-banner {
+      position: fixed;
+      z-index: 36;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom, 0px) + 14px);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 14px;
+      max-width: min(520px, calc(100vw - 24px));
+      padding: 11px 16px;
+      border: 1.5px solid var(--shell-brass);
+      border-left: 4px solid var(--shell-vermilion);
+      border-radius: 4px;
+      background: linear-gradient(135deg, rgba(31, 23, 28, 0.96), rgba(11, 17, 25, 0.97));
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+      color: var(--shell-ink);
+      font: 600 13px/1.45 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    }
+
+    .pwa-update-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #pwa-update-now {
+      min-height: 36px;
+      padding: 7px 14px;
+      border: 1px solid #f0c994;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #8b4939, #542c2a);
+      color: #fff8ee;
+      font: 700 12px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    #pwa-update-later {
+      min-height: 36px;
+      padding: 7px 12px;
+      border: 1px solid rgba(182, 170, 152, 0.5);
+      border-radius: 3px;
+      background: rgba(18, 25, 34, 0.9);
+      color: #d6cfc3;
+      font: 600 12px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    /* Offline & media precache indicators */
+    #pwa-status-stack {
+      position: fixed;
+      z-index: 26;
+      left: max(10px, env(safe-area-inset-left, 0px) + 10px);
+      bottom: max(10px, env(safe-area-inset-bottom, 0px) + 10px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    #pwa-offline-badge[hidden],
+    #pwa-cache-status[hidden] {
+      display: none !important;
+    }
+
+    #pwa-offline-badge,
+    #pwa-cache-status {
+      padding: 5px 10px;
+      border-radius: 3px;
+      font: 600 11px/1.3 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+    }
+
+    #pwa-offline-badge {
+      border: 1px solid rgba(230, 190, 138, 0.72);
+      background: rgba(54, 30, 26, 0.92);
+      color: #ffebd0;
+    }
+
+    #pwa-cache-status {
+      border: 1px solid rgba(164, 196, 200, 0.48);
+      background: rgba(10, 19, 27, 0.88);
+      color: #d4e6e8;
     }
 
     /* Portrait-to-landscape orientation recommendation card */
@@ -413,25 +604,28 @@
       clip-path: inset(50%);
     }
 
-    /* iOS / Home Screen Web App Guide Dialog */
-    #fs-guide-backdrop[hidden] {
+    /* Shared themed dialog styling (iOS guide, PWA install guide, save backup) */
+    .shell-backdrop[hidden] {
       display: none !important;
     }
 
-    #fs-guide-backdrop {
+    .shell-backdrop {
       position: fixed;
       inset: 0;
       z-index: 40;
       display: grid;
       place-items: center;
       padding: 18px;
-      background: rgba(4, 7, 12, 0.8);
+      background: rgba(4, 7, 12, 0.82);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
+      overflow-y: auto;
     }
 
-    #fs-guide-dialog {
-      width: min(420px, 100%);
+    .shell-dialog {
+      width: min(460px, 100%);
+      max-height: calc(100dvh - 36px);
+      overflow-y: auto;
       padding: 22px 22px 18px;
       border: 1px solid var(--shell-brass);
       border-top: 3px solid var(--shell-vermilion);
@@ -442,48 +636,100 @@
       font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
     }
 
-    #fs-guide-dialog h2 {
+    .shell-dialog h2 {
       margin: 0 0 10px;
       font-size: 16px;
       letter-spacing: 0.08em;
       color: #fff3de;
     }
 
-    #fs-guide-dialog p {
+    .shell-dialog p {
       margin: 0 0 10px;
       font-size: 13px;
       line-height: 1.75;
       color: #d7d1c6;
     }
 
-    #fs-guide-dialog ol {
-      margin: 0 0 16px;
+    .shell-dialog p.pwa-note {
+      font-size: 12px;
+      color: #dfbe93;
+      padding: 8px 10px;
+      border-left: 3px solid var(--shell-vermilion);
+      background: rgba(34, 24, 28, 0.65);
+    }
+
+    .shell-dialog ol {
+      margin: 0 0 14px;
       padding-left: 20px;
       font-size: 13px;
       line-height: 1.8;
       color: #f1e6d5;
     }
 
-    .fs-guide-actions {
-      display: flex;
-      justify-content: flex-end;
+    .shell-dialog textarea {
+      width: 100%;
+      min-height: 92px;
+      margin: 8px 0 10px;
+      padding: 10px;
+      border: 1px solid rgba(214, 180, 134, 0.45);
+      border-radius: 3px;
+      background: #0a1018;
+      color: #efe5d5;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      resize: vertical;
+      user-select: text;
     }
 
-    #fs-guide-close {
-      min-height: 42px;
-      padding: 9px 18px;
-      border: 1px solid var(--shell-brass);
+    .shell-dialog-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .shell-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid rgba(214, 180, 134, 0.65);
       border-radius: 3px;
-      background: linear-gradient(135deg, #7f4335, #4d2927);
-      color: #fff7eb;
-      font: 700 13px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
-      letter-spacing: 0.08em;
+      background: rgba(20, 29, 39, 0.94);
+      color: #fff4e4;
+      font: 600 12px/1.2 "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      letter-spacing: 0.06em;
       cursor: pointer;
     }
 
-    #fs-guide-close:focus-visible {
+    .shell-btn.primary {
+      border-color: var(--shell-brass);
+      background: linear-gradient(135deg, #7f4335, #4d2927);
+      font-weight: 700;
+    }
+
+    .shell-btn:hover {
+      border-color: #fae1b6;
+      background: rgba(94, 54, 46, 0.94);
+    }
+
+    .shell-btn:focus-visible {
       outline: 3px solid #f9dd9a;
       outline-offset: 2px;
+    }
+
+    .shell-file-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #save-import-file {
+      display: none;
+    }
+
+    #save-backup-status {
+      min-height: 18px;
+      font-size: 12px;
+      color: #f3d2a2;
     }
 
     /* Non-blocking fallback notice toast */
@@ -531,6 +777,15 @@
       <span id="fullscreen-label">FULLSCREEN</span>
     </button>
     <span id="fullscreen-rec">◆ 全画面でのプレイ推奨</span>
+    <button id="pwa-install-btn" type="button" aria-label="アプリとしてインストール">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <span>アプリとしてインストール</span>
+    </button>
+    <button id="save-backup-btn" type="button" aria-label="セーブデータの引継ぎ・バックアップ">
+      <span>セーブデータ引継ぎ</span>
+    </button>
   </div>
 
   <aside id="rotate-guide" role="status" aria-live="polite" hidden>
@@ -542,8 +797,8 @@
         </svg>
       </div>
       <div class="rotate-guide-text">
-        <strong>横画面でのプレイをおすすめします</strong>
-        <p>端末を横向きにすると、画面いっぱいに見やすく快適にプレイできます。</p>
+        <strong id="rotate-title">横画面でのプレイをおすすめします</strong>
+        <p id="rotate-desc">端末を横向きにすると、画面いっぱいに見やすく快適にプレイできます。</p>
       </div>
     </div>
     <div class="rotate-guide-actions">
@@ -558,8 +813,21 @@
     <span id="canvas-ratio" role="status" aria-live="polite"></span>
   </nav>
 
-  <div id="fs-guide-backdrop" hidden>
-    <section id="fs-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="fs-guide-title">
+  <div id="pwa-status-stack" aria-live="polite">
+    <div id="pwa-offline-badge" hidden>オフライン動作中（キャッシュ使用）</div>
+    <div id="pwa-cache-status" hidden></div>
+  </div>
+
+  <div id="pwa-update-banner" role="region" aria-label="アップデート通知" hidden>
+    <span>◆ 新しいバージョンが利用可能です（セーブデータは維持されます）</span>
+    <div class="pwa-update-actions">
+      <button id="pwa-update-now" type="button">今すぐ更新</button>
+      <button id="pwa-update-later" type="button">あとで</button>
+    </div>
+  </div>
+
+  <div id="fs-guide-backdrop" class="shell-backdrop" hidden>
+    <section id="fs-guide-dialog" class="shell-dialog" role="dialog" aria-modal="true" aria-labelledby="fs-guide-title">
       <h2 id="fs-guide-title">大画面（全画面）でプレイする方法</h2>
       <p>iPhone / iPad のブラウザーではボタンからの全画面切替に対応していないため、ホーム画面に追加して起動するとアドレスバーなしの大画面でプレイできます。</p>
       <ol>
@@ -568,14 +836,45 @@
         <li>ホーム画面の「鼬窟」アイコンから起動</li>
       </ol>
       <p>このまま通常表示でプレイを続けることもできます。</p>
-      <div class="fs-guide-actions">
-        <button id="fs-guide-close" type="button">閉じてプレイを続ける</button>
+      <div class="shell-dialog-actions">
+        <button id="fs-guide-close" class="shell-btn primary" type="button">閉じてプレイを続ける</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="pwa-install-backdrop" class="shell-backdrop" hidden>
+    <section class="shell-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
+      <h2 id="pwa-install-title">アプリとしてインストール</h2>
+      <div id="pwa-install-body"></div>
+      <div class="shell-dialog-actions">
+        <button id="pwa-open-backup-from-install" class="shell-btn" type="button">セーブデータ引継ぎ</button>
+        <button id="pwa-install-close" class="shell-btn primary" type="button">閉じる</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="save-backup-backdrop" class="shell-backdrop" hidden>
+    <section class="shell-dialog" role="dialog" aria-modal="true" aria-labelledby="save-backup-title">
+      <h2 id="save-backup-title">セーブデータの引継ぎ・バックアップ</h2>
+      <p>進行状況・エンディング解放・音量や文字設定をまとめて書き出し／復元できます。iPhone の Safari とホーム画面アプリ間のデータ移行にも使えます。</p>
+      <textarea id="save-backup-text" aria-label="セーブデータのバックアップ内容" placeholder="書き出したバックアップ内容がここに表示されます。復元時はバックアップ文字列を貼り付けてください。"></textarea>
+      <p id="save-backup-status" role="status" aria-live="polite"></p>
+      <div class="shell-dialog-actions">
+        <button id="save-export-btn" class="shell-btn" type="button">JSON保存</button>
+        <button id="save-copy-btn" class="shell-btn" type="button">コピー</button>
+        <label class="shell-btn shell-file-label">
+          ファイル読込
+          <input id="save-import-file" type="file" accept=".json,application/json">
+        </label>
+        <button id="save-import-btn" class="shell-btn primary" type="button">貼り付けから復元</button>
+        <button id="save-backup-close" class="shell-btn" type="button">閉じる</button>
       </div>
     </section>
   </div>
 
   <div id="fs-toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="whole-canvas.js?v=5"></script>
+  <script src="./whole-canvas.js?v=6"></script>
+  <script src="./pwa-manager.js?v=1"></script>
 </body>
 </html>
